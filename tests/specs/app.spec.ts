@@ -72,7 +72,20 @@ test('Theme and language reach every window', async ({ page, util }) => {
       'Confirm the language change reached the other window',
     ).toHaveText('Zweiter Bildschirm');
 
-    await childWindow.getByTestId('btn-close-window').click();
+    // The button closes the window it sits in, and the window can be gone
+    // before the click reports back. The click then fails with a closed target
+    // error, which only counts as a failure while the window is still open.
+    await Promise.all([
+      childWindow.waitForEvent('close'),
+      childWindow
+        .getByTestId('btn-close-window')
+        .click()
+        .catch((error: unknown) => {
+          if (!childWindow.isClosed()) {
+            throw error;
+          }
+        }),
+    ]);
     await expect(
       page.getByTestId('window-count').getByRole('status'),
       'Confirm the closed window is no longer counted',
